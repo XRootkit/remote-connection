@@ -2,6 +2,19 @@
 
 远程连接是一款 Windows 远程桌面连接管理器。它用一张服务器列表整理常用连接，实际远程会话由 Windows 自带的远程桌面客户端（MSTSC）打开。
 
+## 实机界面
+
+截图来自发布版 v1.0.10 的 WinForms 窗口，使用虚构服务器数据。
+
+**深色主题**
+
+![深色主题](https://github.com/XRootkit/remote-connection/releases/download/v1.0.10/remote-connection-v1.0.10-dark.png)
+
+**浅色主题**
+
+![浅色主题](https://github.com/XRootkit/remote-connection/releases/download/v1.0.10/remote-connection-v1.0.10-light.png)
+
+
 ## 下载与使用
 
 1. 在本仓库的 **Releases** 下载对应版本的 `远程连接-vX.Y.Z.exe`，可用同页的 `SHA256SUMS.txt` 校验。

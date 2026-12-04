@@ -1,0 +1,8 @@
+*.exe
+*.ini
+*.bak
+*.rdp
+*.csv
+servers.json
+/dist/
+/界面预览/

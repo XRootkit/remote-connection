@@ -1,0 +1,73 @@
+name: Windows build and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version from Version.cs, e.g. 1.0.10'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build, test and package
+        id: package
+        shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $text = Get-Content -LiteralPath '新版源码/Version.cs' -Raw -Encoding UTF8
+          $version = [regex]::Match($text, 'const string Version\s*=\s*"(\d+\.\d+\.\d+)"').Groups[1].Value
+          if (!$version) { throw 'Version.cs version not found' }
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:REQUESTED_VERSION -cne $version) { throw 'Version mismatch' }
+          & '新版源码/Build.ps1' -Test
+          $exe = Get-Item -LiteralPath ('远程连接-v'+$version+'.exe')
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Copy-Item -LiteralPath $exe.FullName -Destination dist
+          $digest = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  $($exe.Name)" | Out-File -LiteralPath 'dist/SHA256SUMS.txt' -Encoding utf8
+          "version=$version" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: dist/
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: dist
+      - name: Publish tested files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -eu
+          tag="v$VERSION"
+          notes=(--generate-notes)
+          if [[ -f "release-notes/$tag.md" ]]; then notes=(--notes-file "release-notes/$tag.md"); fi
+          gh release create "$tag" "dist/远程连接-$tag.exe" dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "远程连接 $tag" "${notes[@]}"
